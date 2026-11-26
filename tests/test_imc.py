@@ -1,9 +1,10 @@
 import io
+import math
 import unittest
 from contextlib import redirect_stdout
 from unittest.mock import patch
 
-from imc import calcular_imc, main
+from imc import calcular_imc, classificar_imc, main
 
 
 class CalcularImcTests(unittest.TestCase):
@@ -28,6 +29,35 @@ class CalcularImcTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             calcular_imc(70, -1.75)
 
+    def test_rejeita_medidas_nao_finitas(self):
+        """Falha se NaN ou infinito forem aceitos como medidas reais."""
+        for medida in (math.nan, math.inf, -math.inf):
+            with self.subTest(medida=medida):
+                with self.assertRaises(ValueError):
+                    calcular_imc(medida, 1.75)
+                with self.assertRaises(ValueError):
+                    calcular_imc(70, medida)
+
+
+class ClassificarImcTests(unittest.TestCase):
+    def test_classifica_abaixo_do_peso_antes_de_18_5(self):
+        """Falha se a faixa abaixo de 18,5 for classificada incorretamente."""
+        self.assertEqual(classificar_imc(18.4), "Abaixo do peso")
+
+    def test_classifica_peso_normal_de_18_5_a_menos_de_25(self):
+        """Falha se os limites da faixa de peso normal mudarem."""
+        self.assertEqual(classificar_imc(18.5), "Peso normal")
+        self.assertEqual(classificar_imc(24.9), "Peso normal")
+
+    def test_classifica_sobrepeso_de_25_a_menos_de_30(self):
+        """Falha se os limites da faixa de sobrepeso mudarem."""
+        self.assertEqual(classificar_imc(25), "Sobrepeso")
+        self.assertEqual(classificar_imc(29.9), "Sobrepeso")
+
+    def test_classifica_obesidade_a_partir_de_30(self):
+        """Falha se 30 deixar de iniciar a faixa de obesidade."""
+        self.assertEqual(classificar_imc(30), "Obesidade")
+
 
 class MainTests(unittest.TestCase):
     def test_exibe_imc_com_duas_casas_decimais(self):
@@ -37,7 +67,10 @@ class MainTests(unittest.TestCase):
             with redirect_stdout(output):
                 main()
 
-        self.assertIn("22.86", output.getvalue())
+        self.assertEqual(
+            output.getvalue().splitlines()[-2:],
+            ["Seu IMC é: 22.86", "Classificação: Peso normal"],
+        )
 
     def test_mostra_erro_para_medidas_invalidas(self):
         """Falha se uma entrada inválida encerrar a interface sem orientação."""
